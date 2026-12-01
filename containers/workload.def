@@ -6,7 +6,7 @@ From: almalinux:9
     Description Rootless Apptainer image packaging the MPI pi estimation workload
 
 %files
-    ../workloads/mpi/pi.c /opt/src/pi.c
+    /shared/src/mpi/pi.c /opt/src/pi.c
 
 %post
     dnf -y install epel-release

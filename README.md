@@ -127,7 +127,20 @@ python3 ./scaling/plot_scaling.py
 ```
 This writes `results/scaling.csv`, `results/scaling_summary.csv`, and `results/scaling_plots.png`.
 
-> **Results Status:** Run the commands above inside the live WSL2 cluster to populate `results/`. No benchmark numbers are fabricated in this README prior to a real run.
+> **Measured Results (`results/scaling_summary.csv`):** Generated on this Windows + WSL2 host (`alma-hpc`, 3 repetitions per point).
+
+| Workload | Tasks | Mean (s) | Std (s) | Speedup ($T_1 / T_p$) | Efficiency (%) |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| `pi` | 1 | 0.183642 | 0.001918 | 1.000 | 100.0 |
+| `pi` | 2 | 0.096117 | 0.009124 | 1.911 | 95.5 |
+| `pi` | 4 | 0.064303 | 0.004414 | 2.856 | 71.4 |
+| `pi` | 8 | 0.071032 | 0.008397 | 2.585 | 32.3 |
+| `matmul` | 1 | 0.121175 | 0.002308 | 1.000 | 100.0 |
+| `matmul` | 2 | 0.083163 | 0.017934 | 1.457 | 72.9 |
+| `matmul` | 4 | 0.062044 | 0.007116 | 1.953 | 48.8 |
+| `matmul` | 8 | 0.131963 | 0.071985 | 0.918 | 11.5 |
+
+![Scaling Plots](results/scaling_plots.png)
 
 ### Interpreting the Numbers on WSL2
 Because `node01`–`node03` are logical daemons sharing **one physical machine**, increasing MPI tasks beyond the host's physical core count causes OS-level CPU contention. Even before saturation, scaling flattens due to:

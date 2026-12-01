@@ -12,4 +12,5 @@ export PATH="/usr/lib64/openmpi/bin:${PATH}"
 STEPS=$((SLURM_ARRAY_TASK_ID * 25000000))
 
 echo "Array task ${SLURM_ARRAY_TASK_ID} running pi with ${STEPS} steps"
-mpirun -np "${SLURM_NTASKS:-2}" /shared/bin/pi "${STEPS}"
+env -u SLURM_JOB_ID -u SLURM_JOBID -u SLURM_NODELIST \
+    mpirun --oversubscribe -np "${SLURM_NTASKS:-2}" /shared/bin/pi "${STEPS}"

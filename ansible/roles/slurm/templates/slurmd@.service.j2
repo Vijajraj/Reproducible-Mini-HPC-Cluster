@@ -5,6 +5,7 @@ Wants=network-online.target
 
 [Service]
 Type=simple
+Delegate=yes
 ExecStart=/usr/sbin/slurmd -D -s -N %i
 ExecReload=/bin/kill -HUP $MAINPID
 KillMode=process

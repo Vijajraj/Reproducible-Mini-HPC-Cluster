@@ -11,4 +11,5 @@ export PATH="/usr/lib64/openmpi/bin:${PATH}"
 STEPS="${1:-100000000}"
 
 echo "Running MPI pi estimation with ${SLURM_NTASKS:-1} tasks (steps=${STEPS})"
-mpirun -np "${SLURM_NTASKS:-1}" /shared/bin/pi "${STEPS}"
+env -u SLURM_JOB_ID -u SLURM_JOBID -u SLURM_NODELIST \
+    mpirun --oversubscribe -np "${SLURM_NTASKS:-1}" /shared/bin/pi "${STEPS}"

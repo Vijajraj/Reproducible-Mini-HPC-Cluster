@@ -11,4 +11,5 @@ export PATH="/usr/lib64/openmpi/bin:${PATH}"
 MATRIX_SIZE="${1:-512}"
 
 echo "Running MPI matmul with ${SLURM_NTASKS:-1} tasks (N=${MATRIX_SIZE})"
-mpirun -np "${SLURM_NTASKS:-1}" /shared/bin/matmul "${MATRIX_SIZE}"
+env -u SLURM_JOB_ID -u SLURM_JOBID -u SLURM_NODELIST \
+    mpirun --oversubscribe -np "${SLURM_NTASKS:-1}" /shared/bin/matmul "${MATRIX_SIZE}"

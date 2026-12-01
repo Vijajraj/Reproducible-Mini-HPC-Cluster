@@ -18,4 +18,5 @@ if [ ! -f "${SIF_IMAGE}" ]; then
 fi
 
 echo "Running containerized MPI pi with ${SLURM_NTASKS:-1} tasks (steps=${STEPS})"
-mpirun -np "${SLURM_NTASKS:-1}" apptainer exec "${SIF_IMAGE}" /opt/bin/pi "${STEPS}"
+env -u SLURM_JOB_ID -u SLURM_JOBID -u SLURM_NODELIST \
+    mpirun --oversubscribe -np "${SLURM_NTASKS:-1}" apptainer exec "${SIF_IMAGE}" /opt/bin/pi "${STEPS}"
