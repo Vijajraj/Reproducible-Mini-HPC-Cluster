@@ -56,10 +56,10 @@ $ErrorActionPreference = "Stop"
 
 function Write-Step {
     param([string]$Message)
-    Write-Output "[hpc-bootstrap] $Message"
+    Write-Information -MessageData "[hpc-bootstrap] $Message" -InformationAction Continue
 }
 
-function Test-Prerequisites {
+function Test-Prerequisite {
     param(
         [string]$TargetDir,
         [int]$RequiredGB
@@ -203,7 +203,7 @@ function Invoke-WslBash {
 $repoRoot = Split-Path -Path $PSScriptRoot -Parent
 $cacheDir = Join-Path $PSScriptRoot ".cache"
 
-Test-Prerequisites -TargetDir $InstallDir -RequiredGB $MinFreeDiskGB
+Test-Prerequisite -TargetDir $InstallDir -RequiredGB $MinFreeDiskGB
 
 $existing = Get-ExistingWslDistro
 $distroExists = $existing -contains $DistroName
