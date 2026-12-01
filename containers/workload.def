@@ -1,0 +1,24 @@
+Bootstrap: docker
+From: almalinux:9
+
+%labels
+    Author Mini-HPC-Cluster
+    Description Rootless Apptainer image packaging the MPI pi estimation workload
+
+%files
+    ../workloads/mpi/pi.c /opt/src/pi.c
+
+%post
+    dnf -y install epel-release
+    dnf -y install gcc openmpi openmpi-devel
+    dnf clean all
+
+    export PATH="/usr/lib64/openmpi/bin:${PATH}"
+    mkdir -p /opt/bin
+    mpicc -O2 -Wall -Wextra -std=c11 -o /opt/bin/pi /opt/src/pi.c -lm
+
+%environment
+    export PATH="/usr/lib64/openmpi/bin:/opt/bin:${PATH}"
+
+%runscript
+    exec /opt/bin/pi "$@"

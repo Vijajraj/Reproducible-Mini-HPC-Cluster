@@ -1,0 +1,40 @@
+---
+- name: Install Munge packages
+  ansible.builtin.package:
+    name:
+      - munge
+      - munge-libs
+    state: present
+
+- name: Ensure Munge directories exist with proper permissions
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: munge
+    group: munge
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "/etc/munge", mode: "0700" }
+    - { path: "/var/log/munge", mode: "0700" }
+    - { path: "/var/lib/munge", mode: "0711" }
+    - { path: "/run/munge", mode: "0755" }
+
+- name: Generate Munge secret key if missing
+  ansible.builtin.command:
+    cmd: dd if=/dev/urandom bs=1 count=1024 of=/etc/munge/munge.key
+    creates: /etc/munge/munge.key
+  notify: Restart munge
+
+- name: Set Munge key ownership and permissions
+  ansible.builtin.file:
+    path: /etc/munge/munge.key
+    owner: munge
+    group: munge
+    mode: "0400"
+
+- name: Enable and start Munge service
+  ansible.builtin.service:
+    name: munge
+    state: started
+    enabled: true
+  when: ansible_facts['service_mgr'] == 'systemd'

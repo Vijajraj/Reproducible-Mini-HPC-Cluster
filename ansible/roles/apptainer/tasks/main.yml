@@ -1,0 +1,38 @@
+---
+- name: Install Apptainer on RedHat family
+  ansible.builtin.dnf:
+    name: apptainer
+    state: present
+  when: ansible_facts['os_family'] == 'RedHat'
+
+- name: Ensure subuid entry exists for rootless Apptainer
+  ansible.builtin.lineinfile:
+    path: /etc/subuid
+    regexp: "^{{ hpc_user }}:"
+    line: "{{ hpc_user }}:100000:65536"
+    create: true
+    mode: "0644"
+
+- name: Ensure subgid entry exists for rootless Apptainer
+  ansible.builtin.lineinfile:
+    path: /etc/subgid
+    regexp: "^{{ hpc_user }}:"
+    line: "{{ hpc_user }}:100000:65536"
+    create: true
+    mode: "0644"
+
+- name: Ensure shared containers directory exists
+  ansible.builtin.file:
+    path: "{{ hpc_shared_dir }}/containers"
+    state: directory
+    owner: "{{ hpc_user }}"
+    group: "{{ hpc_group }}"
+    mode: "2775"
+
+- name: Copy Apptainer definition file to shared directory
+  ansible.builtin.copy:
+    src: "{{ hpc_repo_root }}/containers/workload.def"
+    dest: "{{ hpc_shared_dir }}/containers/workload.def"
+    owner: "{{ hpc_user }}"
+    group: "{{ hpc_group }}"
+    mode: "0644"

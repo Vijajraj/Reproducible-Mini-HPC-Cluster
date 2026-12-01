@@ -1,0 +1,8 @@
+---
+mpi_redhat_packages:
+  - openmpi
+  - openmpi-devel
+
+mpi_debian_packages:
+  - openmpi-bin
+  - libopenmpi-dev

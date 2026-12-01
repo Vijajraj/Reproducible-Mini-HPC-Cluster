@@ -1,0 +1,7 @@
+# Managed by Ansible - do not edit manually
+# Simulated GPU GRES on node01 (or real /dev/nvidia0 when exposed to WSL2)
+{% for node in slurm_nodes %}
+{% if node.gres | length > 0 %}
+NodeName={{ node.name }} Name=gpu File={{ '/dev/nvidia0' if slurm_has_real_gpu | default(false) else slurm_fake_gpu_file }}
+{% endif %}
+{% endfor %}

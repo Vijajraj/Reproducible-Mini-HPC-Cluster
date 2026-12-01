@@ -1,0 +1,60 @@
+# Managed by Ansible - do not edit manually
+ClusterName={{ hpc_cluster_name }}
+SlurmctldHost={{ slurm_controller_host }}
+
+# Authentication & user
+AuthType=auth/munge
+SlurmUser={{ slurm_user }}
+SlurmctldPort=6817
+SlurmdPort=6818
+
+# Paths & state
+StateSaveLocation={{ slurm_spool_dir }}/ctld
+SlurmdSpoolDir={{ slurm_spool_dir }}/d/%n
+SlurmctldPidFile={{ slurm_run_dir }}/slurmctld.pid
+SlurmdPidFile={{ slurm_run_dir }}/slurmd-%n.pid
+SlurmctldLogFile={{ slurm_log_dir }}/slurmctld.log
+SlurmdLogFile={{ slurm_log_dir }}/slurmd-%n.log
+
+# Scheduling & process tracking
+SchedulerType=sched/backfill
+SelectType=select/cons_tres
+SelectTypeParameters=CR_Core_Memory
+ProctrackType=proctrack/linuxproc
+TaskPlugin=task/affinity
+ReturnToService=2
+
+# Timeouts
+SlurmctldTimeout=120
+SlurmdTimeout=300
+InactiveLimit=0
+MinJobAge=300
+KillWait=30
+Waittime=0
+
+# Accounting
+{% if slurm_enable_accounting | bool %}
+AccountingStorageType=accounting_storage/slurmdbd
+AccountingStorageHost=localhost
+AccountingStoragePort=6819
+AccountingStorageTRES=gres/gpu
+JobAcctGatherType=jobacct_gather/linux
+JobAcctGatherFrequency=30
+{% else %}
+AccountingStorageType=accounting_storage/none
+{% endif %}
+
+# GRES (simulated GPU on node01 or real NVIDIA GPU if present)
+{% if slurm_simulated_gpu_enabled | bool %}
+GresTypes=gpu
+{% endif %}
+
+# Compute nodes (logical nodes via multiple-slurmd)
+{% for node in slurm_nodes %}
+NodeName={{ node.name }} NodeAddr=127.0.1.1 Port={{ node.port }} CPUs={{ node.cpus }} RealMemory={{ node.real_memory }}{% if (slurm_simulated_gpu_enabled | bool) and (node.gres | length > 0) %} Gres={{ node.gres }}{% endif %} State=UNKNOWN
+{% endfor %}
+
+# Partitions
+{% for part in slurm_partitions %}
+PartitionName={{ part.name }} Nodes={{ part.nodes }} Default={{ 'YES' if part.default else 'NO' }} MaxTime={{ part.max_time }} State=UP
+{% endfor %}

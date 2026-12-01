@@ -1,0 +1,75 @@
+---
+- name: Install OpenMPI packages on RedHat family
+  ansible.builtin.dnf:
+    name: "{{ mpi_redhat_packages }}"
+    state: present
+  when: ansible_facts['os_family'] == 'RedHat'
+
+- name: Install OpenMPI packages on Debian family
+  ansible.builtin.apt:
+    name: "{{ mpi_debian_packages }}"
+    state: present
+  when: ansible_facts['os_family'] == 'Debian'
+
+- name: Ensure OpenMPI bin directory is on PATH for login shells
+  ansible.builtin.copy:
+    dest: /etc/profile.d/openmpi.sh
+    content: |
+      if [ -d /usr/lib64/openmpi/bin ]; then
+        export PATH="/usr/lib64/openmpi/bin:${PATH}"
+      fi
+    owner: root
+    group: root
+    mode: "0644"
+  when: ansible_facts['os_family'] == 'RedHat'
+
+- name: Ensure shared workload directories exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ hpc_user }}"
+    group: "{{ hpc_group }}"
+    mode: "2775"
+  loop:
+    - "{{ hpc_shared_dir }}/bin"
+    - "{{ hpc_shared_dir }}/logs"
+    - "{{ hpc_shared_dir }}/jobs"
+    - "{{ hpc_shared_dir }}/src/mpi"
+
+- name: Copy MPI source files to shared directory
+  ansible.builtin.copy:
+    src: "{{ hpc_repo_root }}/workloads/mpi/"
+    dest: "{{ hpc_shared_dir }}/src/mpi/"
+    owner: "{{ hpc_user }}"
+    group: "{{ hpc_group }}"
+    mode: "0644"
+  register: mpi_src_copy
+
+- name: Copy Slurm job scripts to shared directory
+  ansible.builtin.copy:
+    src: "{{ hpc_repo_root }}/workloads/jobs/"
+    dest: "{{ hpc_shared_dir }}/jobs/"
+    owner: "{{ hpc_user }}"
+    group: "{{ hpc_group }}"
+    mode: "0755"
+
+- name: Check if compiled MPI binaries exist
+  ansible.builtin.stat:
+    path: "{{ hpc_shared_dir }}/bin/{{ item }}"
+  loop:
+    - pi
+    - matmul
+  register: mpi_bin_stats
+
+- name: Build MPI example programs
+  ansible.builtin.command:
+    cmd: make all install
+    chdir: "{{ hpc_shared_dir }}/src/mpi"
+  environment:
+    PATH: "/usr/lib64/openmpi/bin:{{ ansible_facts['env']['PATH'] | default('/usr/local/bin:/usr/bin:/bin') }}"
+  become: true
+  become_user: "{{ hpc_user }}"
+  changed_when: true
+  when: >-
+    mpi_src_copy.changed or
+    (mpi_bin_stats.results | selectattr('stat.exists', 'equalto', false) | list | length > 0)

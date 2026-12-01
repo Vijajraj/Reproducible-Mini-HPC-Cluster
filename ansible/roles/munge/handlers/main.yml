@@ -1,0 +1,6 @@
+---
+- name: Restart munge
+  ansible.builtin.service:
+    name: munge
+    state: restarted
+  when: ansible_facts['service_mgr'] == 'systemd'

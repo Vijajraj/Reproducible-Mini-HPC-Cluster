@@ -1,0 +1,22 @@
+---
+slurm_user: slurm
+slurm_group: slurm
+slurm_conf_dir: /etc/slurm
+slurm_spool_dir: /var/spool/slurm
+slurm_log_dir: /var/log/slurm
+slurm_run_dir: /run/slurm
+slurm_fake_gpu_file: /var/lib/slurm/fake_gpu0
+
+slurm_redhat_packages:
+  - slurm
+  - slurm-slurmctld
+  - slurm-slurmd
+  - slurm-slurmdbd
+  - mariadb-server
+
+slurm_debian_packages:
+  - slurm-wlm
+  - slurmctld
+  - slurmd
+  - slurmdbd
+  - mariadb-server

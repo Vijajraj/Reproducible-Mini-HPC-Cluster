@@ -1,0 +1,193 @@
+---
+- name: Install Slurm and MariaDB packages on RedHat family
+  ansible.builtin.dnf:
+    name: "{{ slurm_redhat_packages }}"
+    state: present
+  when: ansible_facts['os_family'] == 'RedHat'
+
+- name: Install Slurm and MariaDB packages on Debian family
+  ansible.builtin.apt:
+    name: "{{ slurm_debian_packages }}"
+    state: present
+  when: ansible_facts['os_family'] == 'Debian'
+
+- name: Ensure Slurm group exists
+  ansible.builtin.group:
+    name: "{{ slurm_group }}"
+    state: present
+
+- name: Ensure Slurm user exists
+  ansible.builtin.user:
+    name: "{{ slurm_user }}"
+    group: "{{ slurm_group }}"
+    system: true
+    shell: /sbin/nologin
+    state: present
+
+- name: Ensure Slurm directories exist
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ slurm_user }}"
+    group: "{{ slurm_group }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "{{ slurm_conf_dir }}", mode: "0755" }
+    - { path: "{{ slurm_spool_dir }}", mode: "0755" }
+    - { path: "{{ slurm_spool_dir }}/ctld", mode: "0755" }
+    - { path: "{{ slurm_spool_dir }}/d", mode: "0755" }
+    - { path: "{{ slurm_log_dir }}", mode: "0755" }
+    - { path: "{{ slurm_run_dir }}", mode: "0755" }
+    - { path: "/var/lib/slurm", mode: "0755" }
+
+- name: Ensure per-node Slurm spool directories exist
+  ansible.builtin.file:
+    path: "{{ slurm_spool_dir }}/d/{{ item.name }}"
+    state: directory
+    owner: "{{ slurm_user }}"
+    group: "{{ slurm_group }}"
+    mode: "0755"
+  loop: "{{ slurm_nodes }}"
+
+- name: Check if an NVIDIA GPU device is exposed
+  ansible.builtin.stat:
+    path: /dev/nvidia0
+  register: slurm_nvidia_dev
+
+- name: Set GPU availability fact
+  ansible.builtin.set_fact:
+    slurm_has_real_gpu: "{{ slurm_nvidia_dev.stat.exists }}"
+
+- name: Create simulated GPU device file when no real GPU is present
+  ansible.builtin.copy:
+    dest: "{{ slurm_fake_gpu_file }}"
+    content: ""
+    force: false
+    owner: "{{ slurm_user }}"
+    group: "{{ slurm_group }}"
+    mode: "0666"
+  when:
+    - slurm_simulated_gpu_enabled | bool
+    - not (slurm_has_real_gpu | bool)
+
+- name: Ensure MariaDB service is enabled and started
+  ansible.builtin.service:
+    name: mariadb
+    state: started
+    enabled: true
+  when:
+    - slurm_enable_accounting | bool
+    - ansible_facts['service_mgr'] == 'systemd'
+
+- name: Check if Slurm accounting database exists
+  ansible.builtin.command:
+    cmd: "mysql -NBe \"SHOW DATABASES LIKE '{{ slurm_db_name }}';\""
+  register: slurm_db_check
+  changed_when: false
+  when:
+    - slurm_enable_accounting | bool
+    - ansible_facts['service_mgr'] == 'systemd'
+
+- name: Create Slurm accounting database and user
+  ansible.builtin.command:
+    cmd: >-
+      mysql -e "
+      CREATE DATABASE IF NOT EXISTS {{ slurm_db_name }};
+      CREATE USER IF NOT EXISTS '{{ slurm_db_user }}'@'localhost' IDENTIFIED BY '{{ slurm_db_password }}';
+      GRANT ALL PRIVILEGES ON {{ slurm_db_name }}.* TO '{{ slurm_db_user }}'@'localhost';
+      FLUSH PRIVILEGES;"
+  changed_when: true
+  when:
+    - slurm_enable_accounting | bool
+    - ansible_facts['service_mgr'] == 'systemd'
+    - slurm_db_name not in (slurm_db_check.stdout | default(''))
+
+- name: Deploy slurmdbd.conf
+  ansible.builtin.template:
+    src: slurmdbd.conf.j2
+    dest: "{{ slurm_conf_dir }}/slurmdbd.conf"
+    owner: "{{ slurm_user }}"
+    group: "{{ slurm_group }}"
+    mode: "0600"
+  notify: Restart slurmdbd
+  when: slurm_enable_accounting | bool
+
+- name: Deploy slurm.conf
+  ansible.builtin.template:
+    src: slurm.conf.j2
+    dest: "{{ slurm_conf_dir }}/slurm.conf"
+    owner: "{{ slurm_user }}"
+    group: "{{ slurm_group }}"
+    mode: "0644"
+  notify:
+    - Restart slurmctld
+    - Restart slurmd instances
+
+- name: Deploy gres.conf
+  ansible.builtin.template:
+    src: gres.conf.j2
+    dest: "{{ slurm_conf_dir }}/gres.conf"
+    owner: "{{ slurm_user }}"
+    group: "{{ slurm_group }}"
+    mode: "0644"
+  notify:
+    - Restart slurmctld
+    - Restart slurmd instances
+  when: slurm_simulated_gpu_enabled | bool
+
+- name: Deploy systemd template unit for multiple slurmd instances
+  ansible.builtin.template:
+    src: slurmd@.service.j2
+    dest: /etc/systemd/system/slurmd@.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reload systemd daemon
+    - Restart slurmd instances
+
+- name: Flush handlers before starting Slurm services
+  ansible.builtin.meta: flush_handlers
+
+- name: Ensure slurmdbd is enabled and started
+  ansible.builtin.service:
+    name: slurmdbd
+    state: started
+    enabled: true
+  when:
+    - slurm_enable_accounting | bool
+    - ansible_facts['service_mgr'] == 'systemd'
+
+- name: Check if cluster is registered in sacctmgr
+  ansible.builtin.command:
+    cmd: "sacctmgr -n list cluster {{ hpc_cluster_name }}"
+  register: slurm_cluster_check
+  changed_when: false
+  failed_when: false
+  when:
+    - slurm_enable_accounting | bool
+    - ansible_facts['service_mgr'] == 'systemd'
+
+- name: Register cluster in Slurm accounting database
+  ansible.builtin.command:
+    cmd: "sacctmgr -i add cluster {{ hpc_cluster_name }}"
+  changed_when: true
+  when:
+    - slurm_enable_accounting | bool
+    - ansible_facts['service_mgr'] == 'systemd'
+    - hpc_cluster_name not in (slurm_cluster_check.stdout | default(''))
+
+- name: Ensure slurmctld is enabled and started
+  ansible.builtin.service:
+    name: slurmctld
+    state: started
+    enabled: true
+  when: ansible_facts['service_mgr'] == 'systemd'
+
+- name: Ensure slurmd instances are enabled and started
+  ansible.builtin.service:
+    name: "slurmd@{{ item.name }}"
+    state: started
+    enabled: true
+  loop: "{{ slurm_nodes }}"
+  when: ansible_facts['service_mgr'] == 'systemd'

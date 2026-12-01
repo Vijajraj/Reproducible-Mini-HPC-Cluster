@@ -1,0 +1,28 @@
+# Local WSL2 artifacts & rootfs downloads
+*.tar
+*.tar.gz
+*.tar.xz
+*.vhdx
+bootstrap/.cache/
+
+# Compiled binaries & build artifacts
+workloads/mpi/pi
+workloads/mpi/matmul
+*.o
+*.out
+
+# Apptainer images
+*.sif
+
+# Ansible retry files
+*.retry
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/

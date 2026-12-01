@@ -1,0 +1,15 @@
+---
+- name: Configure Reproducible Mini HPC Cluster
+  hosts: all
+  become: true
+  roles:
+    - role: base
+      tags: [base]
+    - role: munge
+      tags: [munge]
+    - role: slurm
+      tags: [slurm]
+    - role: mpi
+      tags: [mpi]
+    - role: apptainer
+      tags: [apptainer]

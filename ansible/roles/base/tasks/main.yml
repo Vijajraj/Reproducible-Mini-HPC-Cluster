@@ -1,0 +1,108 @@
+---
+- name: Enable EPEL repository on RedHat family
+  ansible.builtin.dnf:
+    name: epel-release
+    state: present
+  when: ansible_facts['os_family'] == 'RedHat'
+
+- name: Check if CRB repository is already enabled
+  ansible.builtin.command:
+    cmd: dnf repolist --enabled
+  register: base_enabled_repos
+  changed_when: false
+  when: ansible_facts['os_family'] == 'RedHat'
+
+- name: Enable CRB repository on RedHat 9
+  ansible.builtin.command:
+    cmd: dnf config-manager --set-enabled crb
+  changed_when: true
+  when:
+    - ansible_facts['os_family'] == 'RedHat'
+    - "'crb' not in base_enabled_repos.stdout"
+
+- name: Install base packages on RedHat family
+  ansible.builtin.dnf:
+    name: "{{ base_redhat_packages }}"
+    state: present
+  when: ansible_facts['os_family'] == 'RedHat'
+
+- name: Install base packages on Debian family
+  ansible.builtin.apt:
+    name: "{{ base_debian_packages }}"
+    state: present
+    update_cache: true
+  when: ansible_facts['os_family'] == 'Debian'
+
+- name: Ensure hpc group exists
+  ansible.builtin.group:
+    name: "{{ hpc_group }}"
+    state: present
+
+- name: Ensure hpcuser account exists with SSH keypair
+  ansible.builtin.user:
+    name: "{{ hpc_user }}"
+    group: "{{ hpc_group }}"
+    shell: /bin/bash
+    create_home: true
+    generate_ssh_key: true
+    ssh_key_type: ed25519
+    ssh_key_file: ".ssh/id_ed25519"
+    state: present
+
+- name: Ensure .ssh directory permissions for hpcuser
+  ansible.builtin.file:
+    path: "/home/{{ hpc_user }}/.ssh"
+    state: directory
+    owner: "{{ hpc_user }}"
+    group: "{{ hpc_group }}"
+    mode: "0700"
+
+- name: Read hpcuser public SSH key
+  ansible.builtin.slurp:
+    src: "/home/{{ hpc_user }}/.ssh/id_ed25519.pub"
+  register: base_hpcuser_pubkey
+
+- name: Authorize hpcuser SSH key for passwordless cluster access
+  ansible.builtin.lineinfile:
+    path: "/home/{{ hpc_user }}/.ssh/authorized_keys"
+    line: "{{ base_hpcuser_pubkey.content | b64decode | trim }}"
+    create: true
+    owner: "{{ hpc_user }}"
+    group: "{{ hpc_group }}"
+    mode: "0600"
+
+- name: Configure SSH client to skip localhost host key prompt for hpcuser
+  ansible.builtin.copy:
+    dest: "/home/{{ hpc_user }}/.ssh/config"
+    content: |
+      Host localhost 127.0.0.1 node*
+          StrictHostKeyChecking no
+          UserKnownHostsFile /dev/null
+    owner: "{{ hpc_user }}"
+    group: "{{ hpc_group }}"
+    mode: "0600"
+
+- name: Create shared directory with setgid bit
+  ansible.builtin.file:
+    path: "{{ hpc_shared_dir }}"
+    state: directory
+    owner: "{{ hpc_user }}"
+    group: "{{ hpc_group }}"
+    mode: "2775"
+
+- name: Ensure logical node hostnames resolve in /etc/hosts
+  ansible.builtin.lineinfile:
+    path: /etc/hosts
+    regexp: "^127\\.0\\.1\\.1\\s+{{ item.name }}\\b"
+    line: "127.0.1.1 {{ item.name }}"
+    state: present
+  loop: "{{ slurm_nodes }}"
+
+- name: Ensure chronyd is enabled and running when systemd is active
+  ansible.builtin.service:
+    name: "{{ 'chronyd' if ansible_facts['os_family'] == 'RedHat' else 'chrony' }}"
+    state: started
+    enabled: true
+  when:
+    - ansible_facts['service_mgr'] == 'systemd'
+    - ansible_facts['virtualization_type'] | default('') != 'docker'

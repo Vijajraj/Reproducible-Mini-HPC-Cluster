@@ -1,0 +1,18 @@
+[Unit]
+Description=Slurm node daemon for logical node %i
+After=network-online.target munge.service slurmctld.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/sbin/slurmd -D -s -N %i
+ExecReload=/bin/kill -HUP $MAINPID
+KillMode=process
+LimitNOFILE=131072
+LimitMEMLOCK=infinity
+LimitSTACK=infinity
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
