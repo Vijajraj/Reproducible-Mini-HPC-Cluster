@@ -32,13 +32,13 @@
     group: "{{ slurm_group }}"
     mode: "{{ item.mode }}"
   loop:
-    - { path: "{{ slurm_conf_dir }}", mode: "0755" }
-    - { path: "{{ slurm_spool_dir }}", mode: "0755" }
-    - { path: "{{ slurm_spool_dir }}/ctld", mode: "0755" }
-    - { path: "{{ slurm_spool_dir }}/d", mode: "0755" }
-    - { path: "{{ slurm_log_dir }}", mode: "0755" }
-    - { path: "{{ slurm_run_dir }}", mode: "0755" }
-    - { path: "/var/lib/slurm", mode: "0755" }
+    - {path: "{{ slurm_conf_dir }}", mode: "0755"}
+    - {path: "{{ slurm_spool_dir }}", mode: "0755"}
+    - {path: "{{ slurm_spool_dir }}/ctld", mode: "0755"}
+    - {path: "{{ slurm_spool_dir }}/d", mode: "0755"}
+    - {path: "{{ slurm_log_dir }}", mode: "0755"}
+    - {path: "{{ slurm_run_dir }}", mode: "0755"}
+    - {path: "/var/lib/slurm", mode: "0755"}
 
 - name: Ensure per-node Slurm spool directories exist
   ansible.builtin.file:

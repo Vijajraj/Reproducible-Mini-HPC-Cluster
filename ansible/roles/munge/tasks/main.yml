@@ -14,10 +14,10 @@
     group: munge
     mode: "{{ item.mode }}"
   loop:
-    - { path: "/etc/munge", mode: "0700" }
-    - { path: "/var/log/munge", mode: "0700" }
-    - { path: "/var/lib/munge", mode: "0711" }
-    - { path: "/run/munge", mode: "0755" }
+    - {path: "/etc/munge", mode: "0700"}
+    - {path: "/var/log/munge", mode: "0700"}
+    - {path: "/var/lib/munge", mode: "0711"}
+    - {path: "/run/munge", mode: "0755"}
 
 - name: Generate Munge secret key if missing
   ansible.builtin.command:
