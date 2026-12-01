@@ -1,0 +1,36 @@
+---
+- name: Install Prometheus node_exporter on RedHat family
+  ansible.builtin.dnf:
+    name: prometheus-node-exporter
+    state: present
+  when: ansible_facts['os_family'] == 'RedHat'
+
+- name: Ensure node_exporter textfile collector directory exists
+  ansible.builtin.file:
+    path: /var/lib/node_exporter/textfile_collector
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install Slurm Prometheus metrics collector script
+  ansible.builtin.copy:
+    src: slurm-metrics.sh
+    dest: /usr/local/bin/slurm-metrics.sh
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Schedule Slurm metrics collection every minute via cron
+  ansible.builtin.cron:
+    name: "Collect Slurm Prometheus metrics"
+    minute: "*"
+    job: "/usr/local/bin/slurm-metrics.sh >/dev/null 2>&1"
+    user: root
+
+- name: Enable and start node_exporter service
+  ansible.builtin.service:
+    name: prometheus-node-exporter
+    state: started
+    enabled: true
+  when: ansible_facts['service_mgr'] == 'systemd'

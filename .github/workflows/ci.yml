@@ -46,11 +46,14 @@ jobs:
             exit 1
           }
 
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+
       - name: Validate Terraform (if present)
         run: |
           if find . -name '*.tf' -print -quit | grep -q .; then
-            terraform init -backend=false
-            terraform validate
+            terraform -chdir=terraform init -backend=false
+            terraform -chdir=terraform validate
           else
             echo "No Terraform files present; skipping."
           fi

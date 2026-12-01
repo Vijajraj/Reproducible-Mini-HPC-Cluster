@@ -3,6 +3,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#ifndef M_PI
+#define M_PI 3.14159265358979323846
+#endif
+
 /*
  * Numerical integration of 4 / (1 + x^2) on [0, 1] using MPI_Reduce.
  * Default interval count: 100,000,000 (can be overridden via argv[1]).

@@ -1,0 +1,27 @@
+---
+- name: Check if NVIDIA GPU device is present in WSL2
+  ansible.builtin.stat:
+    path: /dev/nvidia0
+  register: gpu_nvidia_dev
+
+- name: Check if nvidia-smi is available
+  ansible.builtin.command:
+    cmd: which nvidia-smi
+  register: gpu_nvidia_smi
+  changed_when: false
+  failed_when: false
+
+- name: Copy CUDA Slurm test job to shared jobs directory
+  ansible.builtin.copy:
+    src: "{{ hpc_repo_root }}/workloads/jobs/cuda_test.sbatch"
+    dest: "{{ hpc_shared_dir }}/jobs/cuda_test.sbatch"
+    owner: "{{ hpc_user }}"
+    group: "{{ hpc_group }}"
+    mode: "0755"
+
+- name: Report GPU detection status
+  ansible.builtin.debug:
+    msg: >-
+      {{ 'NVIDIA GPU detected (/dev/nvidia0). Use cuda_test.sbatch to test.'
+         if gpu_nvidia_dev.stat.exists
+         else 'No NVIDIA GPU detected; using simulated GRES (gpu:1 on node01).' }}

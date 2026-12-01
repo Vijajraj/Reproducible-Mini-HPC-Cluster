@@ -13,3 +13,7 @@
       tags: [mpi]
     - role: apptainer
       tags: [apptainer]
+    - role: gpu
+      tags: [gpu]
+    - role: observability
+      tags: [observability, never]

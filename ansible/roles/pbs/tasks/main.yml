@@ -1,0 +1,48 @@
+---
+- name: Install OpenPBS dependencies on RedHat family
+  ansible.builtin.dnf:
+    name:
+      - gcc
+      - make
+      - libtool
+      - hwloc-devel
+      - libX11-devel
+      - libXt-devel
+      - libedit-devel
+      - libical-devel
+      - ncurses-devel
+      - perl
+      - postgresql-devel
+      - python3-devel
+      - tcl-devel
+      - tk-devel
+      - swig
+      - expat-devel
+      - openssl-devel
+    state: present
+  when: ansible_facts['os_family'] == 'RedHat'
+
+- name: Ensure OpenPBS profile configuration directory exists
+  ansible.builtin.file:
+    path: /etc/pbs.conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Write OpenPBS cluster configuration template
+  ansible.builtin.copy:
+    dest: /etc/pbs.conf
+    content: |
+      PBS_EXEC=/opt/pbs
+      PBS_SERVER={{ slurm_controller_host | default('localhost') }}
+      PBS_START_SERVER=1
+      PBS_START_SCHED=1
+      PBS_START_COMM=1
+      PBS_START_MOM=1
+      PBS_HOME=/var/spool/pbs
+      PBS_CORE_LIMIT=unlimited
+      PBS_SCP=/usr/bin/scp
+    owner: root
+    group: root
+    mode: "0644"
