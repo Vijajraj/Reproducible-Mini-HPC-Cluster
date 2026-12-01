@@ -122,7 +122,7 @@ function Get-ExistingWslDistro {
     return $distros
 }
 
-function Resolve-AlmaLinuxRootfs {
+function Resolve-AlmaLinuxImage {
     param(
         [string]$ProvidedPath,
         [string]$CacheDir
@@ -220,7 +220,7 @@ if ($distroExists -and $Force) {
 }
 
 if (-not $distroExists) {
-    $rootfs = Resolve-AlmaLinuxRootfs -ProvidedPath $RootfsPath -CacheDir $cacheDir
+    $rootfs = Resolve-AlmaLinuxImage -ProvidedPath $RootfsPath -CacheDir $cacheDir
     if (-not (Test-Path -Path $InstallDir)) {
         $null = New-Item -ItemType Directory -Path $InstallDir -Force
     }

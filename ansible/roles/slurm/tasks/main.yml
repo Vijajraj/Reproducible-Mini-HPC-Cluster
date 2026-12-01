@@ -158,6 +158,15 @@
     - slurm_enable_accounting | bool
     - ansible_facts['service_mgr'] == 'systemd'
 
+- name: Wait for slurmdbd to listen on port 6819
+  ansible.builtin.wait_for:
+    host: 127.0.0.1
+    port: 6819
+    timeout: 30
+  when:
+    - slurm_enable_accounting | bool
+    - ansible_facts['service_mgr'] == 'systemd'
+
 - name: Check if cluster is registered in sacctmgr
   ansible.builtin.command:
     cmd: "sacctmgr -n list cluster {{ hpc_cluster_name }}"
