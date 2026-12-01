@@ -1,10 +1,18 @@
 ---
-- name: Install Munge packages
-  ansible.builtin.package:
+- name: Install Munge packages on RedHat family
+  ansible.builtin.dnf:
     name:
       - munge
       - munge-libs
     state: present
+  when: ansible_facts['os_family'] == 'RedHat'
+
+- name: Install Munge packages on Debian family
+  ansible.builtin.apt:
+    name:
+      - munge
+    state: present
+  when: ansible_facts['os_family'] == 'Debian'
 
 - name: Ensure Munge directories exist with proper permissions
   ansible.builtin.file:
