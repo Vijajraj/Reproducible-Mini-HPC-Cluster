@@ -106,7 +106,7 @@ function Test-Prerequisites {
     Write-Step "Disk space check passed (${freeGB} GB free on $rootQualifier)."
 }
 
-function Get-ExistingWslDistros {
+function Get-ExistingWslDistro {
     # wsl -l -q outputs UTF-16LE with null bytes/whitespace on some Windows builds
     $raw = & wsl.exe -l -q 2>&1
     if ($LASTEXITCODE -ne 0) {
@@ -139,32 +139,28 @@ function Resolve-AlmaLinuxRootfs {
         $null = New-Item -ItemType Directory -Path $CacheDir -Force
     }
 
-    # Query latest AlmaLinux WSL release for an AlmaLinux 9 x86_64 image
-    $apiUrl = "https://api.github.com/repos/AlmaLinux/wsl-images/releases/latest"
-    $fallbackUrl = "https://raw.githubusercontent.com/AlmaLinux/docker-images/9/almalinux-9-x86_64.tar.xz"
+    # Query AlmaLinux WSL releases for the latest AlmaLinux 9 x64 .wsl image
+    $apiUrl = "https://api.github.com/repos/AlmaLinux/wsl-images/releases?per_page=10"
     $downloadUrl = $null
     $fileName = $null
 
-    try {
-        Write-Step "Querying latest AlmaLinux 9 WSL image release..."
-        $headers = @{ "User-Agent" = "Reproducible-Mini-HPC-Cluster" }
-        $release = Invoke-RestMethod -Uri $apiUrl -Headers $headers -TimeoutSec 15
+    Write-Step "Querying AlmaLinux 9 WSL image releases..."
+    $headers = @{ "User-Agent" = "Reproducible-Mini-HPC-Cluster" }
+    $releases = Invoke-RestMethod -Uri $apiUrl -Headers $headers -TimeoutSec 15
+    foreach ($release in $releases) {
         $asset = $release.assets | Where-Object {
-            $_.name -match "9" -and $_.name -match "(x86_64|x64)" -and $_.name -match "\.(wsl|tar\.gz|tar\.xz)$"
+            $_.name -match "^AlmaLinux-9\..*_x64_.*\.wsl$"
         } | Select-Object -First 1
 
         if ($null -ne $asset) {
             $downloadUrl = $asset.browser_download_url
             $fileName = $asset.name
+            break
         }
-    }
-    catch {
-        Write-Warning "Could not query GitHub releases ($($_.Exception.Message)). Falling back to AlmaLinux 9 rootfs tarball."
     }
 
     if ([string]::IsNullOrWhiteSpace($downloadUrl)) {
-        $downloadUrl = $fallbackUrl
-        $fileName = "almalinux-9-x86_64.tar.xz"
+        throw "Could not find an AlmaLinux 9 x64 .wsl release asset. Pass -RootfsPath with a local tarball."
     }
 
     $cachedFile = Join-Path $CacheDir $fileName
@@ -174,7 +170,6 @@ function Resolve-AlmaLinuxRootfs {
     }
 
     Write-Step "Downloading AlmaLinux 9 rootfs from $downloadUrl ..."
-    $ProgressPreference = "SilentlyContinue"
     Invoke-WebRequest -Uri $downloadUrl -OutFile $cachedFile -UseBasicParsing
     if (-not (Test-Path -Path $cachedFile -PathType Leaf)) {
         throw "Failed to download rootfs to $cachedFile"
@@ -210,7 +205,7 @@ $cacheDir = Join-Path $PSScriptRoot ".cache"
 
 Test-Prerequisites -TargetDir $InstallDir -RequiredGB $MinFreeDiskGB
 
-$existing = Get-ExistingWslDistros
+$existing = Get-ExistingWslDistro
 $distroExists = $existing -contains $DistroName
 
 if ($distroExists -and $Force) {
